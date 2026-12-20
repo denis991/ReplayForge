@@ -68,7 +68,7 @@ The design also needs explicit rules for binary bodies, streaming responses, tim
 
 ## Project status
 
-<badge color="warning">Documentation-first</badge>
+**Status: documentation-first.**
 
 The repository currently has no executable application, package manifest, or automated test suite. The first implementation milestone is tracked in the portfolio backlog:
 

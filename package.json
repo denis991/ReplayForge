@@ -1,0 +1,13 @@
+{
+  "name": "@denis991/replayforge",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Local, deterministic HTTP interaction recordings and replay fixtures.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/cli.mjs && node --check src/recording.mjs && node --check src/redaction.mjs && node --check src/replay.mjs"
+  },
+  "license": "MIT"
+}

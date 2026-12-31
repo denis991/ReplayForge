@@ -16,6 +16,26 @@ test("matches requests independent of query parameter order", () => {
   assert.equal(result.response.status, 200);
 });
 
+test("matches requests while ignoring differences in redacted query secrets and JSON secret fields", () => {
+  const safe = createRecording([{
+    id: "private-profile",
+    request: {
+      method: "POST",
+      url: "https://api.example.test/profile?access_token=stored",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: "stored", displayName: "Ada" })
+    },
+    response: { status: 204, headers: {}, body: "" }
+  }]);
+  const result = replayRequest(safe, {
+    method: "POST",
+    url: "https://api.example.test/profile?access_token=current",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ password: "current", displayName: "Ada" })
+  });
+  assert.equal(result.matched, true);
+});
+
 test("reports an actionable mismatch without fabricating a response", () => {
   const result = replayRequest(recording, { method: "POST", url: "https://api.example.test/users" });
   assert.equal(result.matched, false);

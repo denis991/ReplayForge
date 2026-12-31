@@ -1,36 +1,38 @@
 # Development guide
 
-## Current state
+## Runtime and dependencies
 
-This repository is documentation-first. No application entry point, dependency manifest, or runnable development command has been added yet. Do not assume that `npm run dev`, tests, or builds are available until their scripts are committed and verified.
+ReplayForge uses native Node.js ES modules and Node.js built-ins. Node.js 22 or newer is required. The initial core has no runtime dependencies.
 
-## Planned toolchain
+## Install and validate
 
-TypeScript and Node.js are the proposed baseline. The exact Node.js version, package manager, module format, scripts, and dependencies will be selected in the first implementation task and recorded here.
+```bash
+node --version
+npm test
+npm run check
+```
 
-## Planned repository conventions
+No compilation step is required. The test suite uses Node's built-in test runner.
 
-- Keep implementation code under `src/`.
-- Keep product, architecture, and contributor documentation under `docs/`.
-- Add tests alongside the test strategy selected for the first implementation; avoid duplicating coverage.
-- Keep configuration files at the root only when required by the toolchain.
-- Prefer small modules with explicit responsibilities and stable interfaces.
-- Do not add dependencies without a concrete requirement.
+## Current MVP workflow
 
-## Commands
+1. Prepare a JSON array containing HTTP interaction objects with `request` and `response` fields.
+2. Run `node src/cli.mjs record --input interactions.json --out cassette.json`. Sensitive headers, URL query values, JSON body keys, and non-JSON bodies are redacted before persistence.
+3. Prepare a JSON array of requests that should be replayed.
+4. Run `node src/cli.mjs replay --cassette cassette.json --requests requests.json`.
+5. A replay mismatch is reported as structured JSON; the command exits with status 2 when one or more requests have no matching cassette entry.
 
-The commands below are intentionally not listed yet: there is no package manifest or executable code to run. The first implementation change must add the actual scripts and replace this section with commands copied from the verified package configuration.
+The current MVP imports captured interactions from JSON. It does not yet include a transparent HTTP proxy or an outbound-client capture adapter.
 
-## Engineering workflow
+## Recording safety
 
-1. Read the product brief and architecture proposal before changing scope.
-2. Inspect the existing implementation and current branch state before editing.
-3. Preserve correct existing behavior; make the smallest change that solves the task.
-4. Add or update tests for genuinely new behavior and regressions in the existing test suite.
-5. Run focused checks first; do not repeat unusually long checks without a clear reason.
-6. Review the final diff for unrelated changes, secrets, generated files, and inaccurate documentation.
-7. Update documentation when behavior, configuration, or supported formats change.
+- The format identifier and version are validated before use.
+- The recording limit is 10,000 entries.
+- Authorization/cookie/token/password/API-key-like headers and JSON fields are redacted by default.
+- URL query parameters whose names look secret-bearing are redacted.
+- Non-JSON bodies are replaced with a redaction marker; raw binary bodies are not supported.
+- Files are written through a temporary file with owner-only permissions before atomic rename.
 
-## Definition of done
+## Test boundaries
 
-A change is complete when its acceptance criteria are met, relevant checks pass, limitations are documented, and the repository documentation accurately reflects the resulting code.
+Unit tests cover recording validation, redaction, request normalization, deterministic matching, aggregate replay results, and mismatch behavior. Network capture, streaming bodies, binary payloads, timing, retries, and concurrent replay are not part of this first slice.

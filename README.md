@@ -3,122 +3,91 @@
 
   # ReplayForge
 
-  **Record an HTTP interaction once. Replay it whenever your tests need it.**
+  **Record HTTP interactions safely. Replay them deterministically.**
 
-  Deterministic HTTP recordings for integration tests that should not depend on live services.
+  A local Node.js toolkit for versioned HTTP cassettes, secret redaction, and repeatable request replay.
 
-  [English](README.md) · Translations planned: Русский · Español · 한국어 · 日本語 · 中文
-
-  [![Project brief](https://img.shields.io/badge/Explore-Product%20brief-20c7d9?style=for-the-badge&labelColor=131619)](docs/PRODUCT.md)
-  [![MIT License](https://img.shields.io/badge/License-MIT-4e49ff?style=for-the-badge&labelColor=131619)](LICENSE)
-  ![Status](https://img.shields.io/badge/Stage-Design%20phase-687782?style=for-the-badge&labelColor=131619)
-
-  ![HTTP testing](https://img.shields.io/badge/HTTP-Testing-20c7d9)
-  ![Record and replay](https://img.shields.io/badge/Record%20%26%20Replay-Deterministic-20c7d9)
-  ![Safe recordings](https://img.shields.io/badge/Recordings-Redaction%20first-20c7d9)
+  [Product brief](docs/PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
 </div>
 
-![ReplayForge planned workflow](docs/images/replayforge-workflow.svg)
+## Implemented in the first MVP
 
-<p align="center"><sub>Product workflow concept — not a screenshot of a running application.</sub></p>
+- Versioned JSON recording format with strict input validation.
+- Deterministic normalization of HTTP methods, URLs, query parameter order, and JSON request bodies.
+- Redaction of authorization, cookie, token, password, and API-key-like headers and JSON fields.
+- Redaction of sensitive URL query parameters.
+- Conservative handling of non-JSON bodies: they are replaced with a marker rather than persisted unredacted.
+- Deterministic request matching and explicit mismatch results.
+- JSON CLI commands for importing recording arrays and replaying request arrays.
+- Atomic local cassette writes with restrictive file permissions.
+- Unit tests using Node's built-in test runner.
 
-## What you get
-
-| Capture | Replay | Understand |
-| --- | --- | --- |
-| Preserve real HTTP exchanges through an explicitly configured adapter. | Return recorded responses without calling the original service. | See why a request did not match and which fields changed. |
-
-ReplayForge is being designed around one practical workflow: capture an interaction, remove sensitive data, keep the recording with your tests, and replay it predictably.
-
-- **Versioned recordings** give stored interactions a format that can evolve without silently changing their meaning.
-- **Redaction before persistence** helps prevent API keys, session cookies, and configured private fields from entering fixtures.
-- **Explicit request matching** makes the comparison policy visible instead of hiding it in ad hoc test mocks.
-- **Useful mismatch reports** show the parts of a request that differ from the saved interaction.
-- **Machine-readable results** are planned alongside readable diagnostics for developer workflows and CI.
-
-## How it works
-
-1. **Capture** an HTTP exchange through a supported proxy or client integration.
-2. **Redact** credentials and sensitive values before writing the recording.
-3. **Review and version** the resulting cassette with the test fixtures.
-4. **Replay** the exchange in a test without depending on the live service.
-5. **Diagnose** mismatches when the application sends a different request.
-
-The recording format is a core product boundary. It should not depend on the adapter used to capture traffic.
+The current MVP imports already-captured interactions from JSON. It does **not** yet provide an HTTP proxy or automatic outbound-client instrumentation.
 
 ## Quick start
 
-ReplayForge is in the design phase. The repository currently contains its product brief and architecture proposal; it does not yet include an executable package or a runnable test command.
-
-To explore the project:
+Requirements: Node.js 22 or newer. There are no runtime dependencies.
 
 ```bash
 git clone https://github.com/denis991/ReplayForge.git
 cd ReplayForge
+npm test
+npm run check
 ```
 
-| Command | What it does |
-| --- | --- |
-| `git clone` | Downloads the current documentation and project structure. |
-| `cd ReplayForge` | Opens the repository locally. |
+To import an array of captured HTTP exchanges:
 
-There is no `npm run`, build, or test command to document yet. Those commands will be added from the actual package scripts when the first executable slice is ready.
-
-## Recording format and safety
-
-HTTP fixtures can contain credentials, personal information, and private response data. Redaction must therefore be part of the recording write path, not a cleanup step that runs after a file has already been saved.
-
-The implementation also needs clear rules for binary bodies, streaming responses, timing, retries, and nondeterministic headers. Unsupported cases must be visible in the result rather than silently recorded with misleading semantics.
-
-## Develop
-
-The planned components have separate responsibilities:
-
-| Component | Responsibility |
-| --- | --- |
-| Capture adapter | Observe HTTP traffic through an explicit integration. |
-| Recording codec | Validate and serialize versioned interaction records. |
-| Redaction engine | Apply deterministic header and body-field rules before persistence. |
-| Request matcher | Compare method, URL, selected headers, and body according to policy. |
-| Replay engine | Return recorded responses and produce structured mismatch diagnostics. |
-| CLI and reporters | Manage recording sets and present results. |
-
-The repository starts with a small layout:
-
-```text
-ReplayForge/
-├── README.md
-├── LICENSE
-├── docs/
-│   ├── images/
-│   │   ├── replayforge-mark.svg
-│   │   └── replayforge-workflow.svg
-│   ├── README.md
-│   ├── PRODUCT.md
-│   ├── ARCHITECTURE.md
-│   └── DEVELOPMENT.md
-└── src/
-    └── .gitkeep
+```bash
+node src/cli.mjs record --input interactions.json --out cassette.json
 ```
 
-Keep domain logic independent from the CLI, filesystem, and network adapter. Add implementation directories only when a real module needs them.
+To replay requests against a cassette:
 
-## Project boundaries
+```bash
+node src/cli.mjs replay --cassette cassette.json --requests requests.json
+```
 
-ReplayForge is an integration-testing tool. It is not a hosted API monitoring service, a load-testing platform, or a replacement for every unit-test mock. It should never capture secrets by default.
+A replay command prints structured JSON. It exits with status `2` when requests do not match a recorded entry, and `1` for invalid input or I/O errors.
 
-## Documentation
+## Recording input shape
 
-- [Product brief and MVP](docs/PRODUCT.md)
-- [Project roadmap](docs/ROADMAP.md)
-- [Architecture proposal](docs/ARCHITECTURE.md)
-- [Development guide](docs/DEVELOPMENT.md)
-- [Documentation index](docs/README.md)
+Each input item contains an optional `id`, a request, and a response:
 
-## Contributing
+```json
+[
+  {
+    "id": "get-user",
+    "request": {
+      "method": "GET",
+      "url": "https://api.example.test/users/42",
+      "headers": { "accept": "application/json" },
+      "body": ""
+    },
+    "response": {
+      "status": 200,
+      "headers": { "content-type": "application/json" },
+      "body": "{\"id\":42}"
+    }
+  }
+]
+```
 
-Focused issues and contributions are welcome. Include a reproducible example, the capture or replay conditions, and the checks you ran. Changes to the recording format, redaction behavior, or matching rules should explain their compatibility impact.
+The generated cassette records `format: "replayforge-recording"` and `version: 1`. Redaction is on by default.
+
+## Safety and limitations
+
+- Sensitive header names, URL parameters, and JSON object keys are redacted before writing.
+- Non-JSON request/response bodies are not retained by this MVP.
+- Embedded URL credentials and unsupported protocols are rejected.
+- The first version does not capture streaming or binary traffic, model timing/retries, or run a network proxy.
+- Cassettes can still contain private data in fields not recognized as sensitive; review fixtures before committing them.
+- No live third-party service is contacted during replay.
+- This is a deterministic integration-test helper, not a hosted API monitor or load-testing system.
+
+## Development
+
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for runtime, tests, safety policy, and current boundaries.
 
 ## License
 
-ReplayForge is released under the [MIT License](LICENSE).
+MIT. See [LICENSE](LICENSE).
